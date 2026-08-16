@@ -43,6 +43,7 @@ func ExportEncryptedCSV(store *storage.Manager, outputPath string, exportPasswor
 	key := crypto.DeriveKey(exportPassword, salt)
 
 	records := make([][]string, 0)
+	records = append(records, []string{"name", "url", "username", "password", "notes"})
 
 	for _, entry := range vault.Entries {
 		records = append(records, []string{
