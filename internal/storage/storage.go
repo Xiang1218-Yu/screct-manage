@@ -203,18 +203,18 @@ func (m *Manager) SwitchProfile(name string, masterPassword string) error {
 		return errors.New("profile not found")
 	}
 
-	for i := range m.config.Profiles {
-		m.config.Profiles[i].Active = m.config.Profiles[i].Name == name
-	}
-	m.profile = name
-
 	vault, key, err := m.loadVaultFromFile(profile.FilePath, masterPassword)
 	if err != nil {
 		return err
 	}
 
+	for i := range m.config.Profiles {
+		m.config.Profiles[i].Active = m.config.Profiles[i].Name == name
+	}
+
 	m.vault = vault
 	m.key = key
+	m.profile = name
 
 	return m.saveConfigLocked()
 }
