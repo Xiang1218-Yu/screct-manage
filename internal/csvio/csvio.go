@@ -136,17 +136,23 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 		return 0, errors.New("no data records found")
 	}
 
-	imported := 0
-	for i, record := range records {
-		if i == 0 {
-			continue
+	expectedHeader := []string{"name", "url", "username", "password", "notes"}
+	if len(records[0]) != len(expectedHeader) {
+		return 0, errors.New("invalid CSV header")
+	}
+	for i, column := range expectedHeader {
+		if records[0][i] != column {
+			return 0, errors.New("invalid CSV header")
+		}
+	}
+
+	entries := make([]storage.Entry, 0, len(records)-1)
+	for i, record := range records[1:] {
+		if len(record) != len(expectedHeader) {
+			return 0, fmt.Errorf("invalid data record at row %d", i+2)
 		}
 
-		if len(record) < 5 {
-			continue
-		}
-
-		entry := storage.Entry{
+		entries = append(entries, storage.Entry{
 			ID:        uuid.New().String(),
 			Name:      record[0],
 			URL:       record[1],
@@ -155,17 +161,15 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 			Notes:     record[4],
 			CreatedAt: time.Now(),
 			UpdatedAt: time.Now(),
-		}
-
-		vault.Entries = append(vault.Entries, entry)
-		imported++
+		})
 	}
 
+	vault.Entries = append(vault.Entries, entries...)
 	if err := store.SaveVault(); err != nil {
 		return 0, err
 	}
 
-	return imported, nil
+	return len(entries), nil
 }
 
 func readAll(f *os.File) ([]byte, error) {
