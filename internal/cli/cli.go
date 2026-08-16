@@ -623,7 +623,16 @@ func (a *App) newUpdateCmd() *cobra.Command {
 				fmt.Printf("Generated password: %s\n", generated)
 			}
 
-			entry, err := a.vault.UpdateEntry(args[0], name, url, username, password, notes)
+			fields := make(map[string]*string)
+			for flag, value := range map[string]*string{
+				"name": &name, "url": &url, "username": &username, "password": &password, "notes": &notes,
+			} {
+				if cmd.Flags().Changed(flag) || (flag == "password" && genPass) {
+					fields[flag] = value
+				}
+			}
+
+			entry, err := a.vault.UpdateEntryFields(args[0], fields)
 			if err != nil {
 				return err
 			}

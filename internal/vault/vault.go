@@ -139,6 +139,50 @@ func (vm *Manager) UpdateEntry(id, name, url, username, password, notes string) 
 	return nil, errors.New("entry not found")
 }
 
+func (vm *Manager) UpdateEntryFields(id string, fields map[string]*string) (*storage.Entry, error) {
+	vm.mu.Lock()
+	defer vm.mu.Unlock()
+
+	if vm.store.IsLocked() {
+		return nil, errors.New("vault is locked")
+	}
+
+	vault := vm.store.GetVault()
+	if vault == nil {
+		return nil, errors.New("vault not initialized")
+	}
+
+	for i := range vault.Entries {
+		if vault.Entries[i].ID != id {
+			continue
+		}
+
+		if value, ok := fields["name"]; ok {
+			vault.Entries[i].Name = *value
+		}
+		if value, ok := fields["url"]; ok {
+			vault.Entries[i].URL = *value
+		}
+		if value, ok := fields["username"]; ok {
+			vault.Entries[i].Username = *value
+		}
+		if value, ok := fields["password"]; ok {
+			vault.Entries[i].Password = *value
+		}
+		if value, ok := fields["notes"]; ok {
+			vault.Entries[i].Notes = *value
+		}
+		vault.Entries[i].UpdatedAt = time.Now()
+
+		if err := vm.store.SaveVault(); err != nil {
+			return nil, err
+		}
+		return &vault.Entries[i], nil
+	}
+
+	return nil, errors.New("entry not found")
+}
+
 func (vm *Manager) DeleteEntry(id string) error {
 	vm.mu.Lock()
 	defer vm.mu.Unlock()
