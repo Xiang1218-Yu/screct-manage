@@ -25,6 +25,12 @@ type csvEntry struct {
 	Notes    string
 }
 
+// expectedHeader is the canonical column order written by ExportEncryptedCSV.
+// ImportEncryptedCSV rejects any backup whose header does not match this exactly,
+// so a backup with a corrupted or foreign header is refused wholesale rather
+// than being silently imported with mismatched columns.
+var expectedHeader = []string{"name", "url", "username", "password", "notes"}
+
 func ExportEncryptedCSV(store *storage.Manager, outputPath string, exportPassword string) error {
 	if store.IsLocked() {
 		return errors.New("vault is locked")
@@ -43,7 +49,7 @@ func ExportEncryptedCSV(store *storage.Manager, outputPath string, exportPasswor
 	key := crypto.DeriveKey(exportPassword, salt)
 
 	records := make([][]string, 0)
-	records = append(records, []string{"name", "url", "username", "password", "notes"})
+	records = append(records, expectedHeader)
 
 	for _, entry := range vault.Entries {
 		records = append(records, []string{
@@ -134,6 +140,16 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 
 	if len(records) < 2 {
 		return 0, errors.New("no data records found")
+	}
+
+	header := records[0]
+	if len(header) != len(expectedHeader) {
+		return 0, fmt.Errorf("invalid CSV header: expected %d columns, got %d", len(expectedHeader), len(header))
+	}
+	for i, col := range expectedHeader {
+		if header[i] != col {
+			return 0, fmt.Errorf("invalid CSV header: expected column %d to be %q, got %q", i+1, col, header[i])
+		}
 	}
 
 	imported := 0
