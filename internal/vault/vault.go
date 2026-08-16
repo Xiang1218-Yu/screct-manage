@@ -96,7 +96,11 @@ func (vm *Manager) ListEntries() ([]storage.Entry, error) {
 	return entries, nil
 }
 
-func (vm *Manager) UpdateEntry(id, name, url, username, password, notes string) (*storage.Entry, error) {
+// UpdateEntry applies a partial update to the entry with the given id.
+// Each field is a pointer: a nil pointer leaves the existing value untouched,
+// while a non-nil pointer (including one to "") overwrites it. This lets callers
+// distinguish "field not provided" from "field explicitly cleared to empty".
+func (vm *Manager) UpdateEntry(id string, name, url, username, password, notes *string) (*storage.Entry, error) {
 	vm.mu.Lock()
 	defer vm.mu.Unlock()
 
@@ -111,20 +115,20 @@ func (vm *Manager) UpdateEntry(id, name, url, username, password, notes string) 
 
 	for i := range vault.Entries {
 		if vault.Entries[i].ID == id {
-			if name != "" {
-				vault.Entries[i].Name = name
+			if name != nil {
+				vault.Entries[i].Name = *name
 			}
-			if url != "" {
-				vault.Entries[i].URL = url
+			if url != nil {
+				vault.Entries[i].URL = *url
 			}
-			if username != "" {
-				vault.Entries[i].Username = username
+			if username != nil {
+				vault.Entries[i].Username = *username
 			}
-			if password != "" {
-				vault.Entries[i].Password = password
+			if password != nil {
+				vault.Entries[i].Password = *password
 			}
-			if notes != "" {
-				vault.Entries[i].Notes = notes
+			if notes != nil {
+				vault.Entries[i].Notes = *notes
 			}
 			vault.Entries[i].UpdatedAt = time.Now()
 

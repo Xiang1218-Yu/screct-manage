@@ -623,7 +623,28 @@ func (a *App) newUpdateCmd() *cobra.Command {
 				fmt.Printf("Generated password: %s\n", generated)
 			}
 
-			entry, err := a.vault.UpdateEntry(args[0], name, url, username, password, notes)
+			// Only overwrite fields the user explicitly provided on this
+			// invocation. A flag set to "" (--username=) clears the field; a
+			// flag left unspecified (nil pointer) keeps the existing value.
+			flags := cmd.Flags()
+			var namePtr, urlPtr, usernamePtr, passwordPtr, notesPtr *string
+			if flags.Changed("name") {
+				namePtr = &name
+			}
+			if flags.Changed("url") {
+				urlPtr = &url
+			}
+			if flags.Changed("username") {
+				usernamePtr = &username
+			}
+			if flags.Changed("password") {
+				passwordPtr = &password
+			}
+			if flags.Changed("notes") {
+				notesPtr = &notes
+			}
+
+			entry, err := a.vault.UpdateEntry(args[0], namePtr, urlPtr, usernamePtr, passwordPtr, notesPtr)
 			if err != nil {
 				return err
 			}

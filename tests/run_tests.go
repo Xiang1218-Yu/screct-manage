@@ -102,7 +102,7 @@ func main() {
 	fmt.Println("   PASS")
 
 	fmt.Println("\n6. Test: Update entry")
-	updated, err := vaultMgr.UpdateEntry(entry1.ID, "GitHub (Updated)", "", "new_github_user", "", "")
+	updated, err := vaultMgr.UpdateEntry(entry1.ID, strPtr("GitHub (Updated)"), nil, strPtr("new_github_user"), nil, nil)
 	if err != nil {
 		panic(fmt.Sprintf("UpdateEntry failed: %v", err))
 	}
@@ -291,7 +291,7 @@ func main() {
 	if len(entries) > 0 {
 		origUpdated := entries[0].UpdatedAt
 		time.Sleep(10 * time.Millisecond)
-		_, err = vaultMgr.UpdateEntry(entries[0].ID, entries[0].Name+"-Updated", "", "", "", "")
+		_, err = vaultMgr.UpdateEntry(entries[0].ID, strPtr(entries[0].Name+"-Updated"), nil, nil, nil, nil)
 		if err != nil {
 			panic(fmt.Sprintf("Update for timestamp test failed: %v", err))
 		}
@@ -317,3 +317,7 @@ func containsAny(s string, needles []string) bool {
 	}
 	return false
 }
+
+// strPtr returns a pointer to s, so a non-nil (including "") value is passed to
+// UpdateEntry to mean "overwrite", while nil (passed directly) means "keep".
+func strPtr(s string) *string { return &s }
