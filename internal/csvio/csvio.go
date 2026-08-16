@@ -136,6 +136,15 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 		return 0, errors.New("no data records found")
 	}
 
+	// Build a set of entries already present in the vault so that restoring
+	// the same backup twice does not duplicate records. The backup only stores
+	// the entry content (name/url/username/password/notes), so dedupe on that
+	// content rather than on the ID, which is regenerated on every import.
+	existing := make(map[string]struct{}, len(vault.Entries))
+	for _, entry := range vault.Entries {
+		existing[entryContentKey(entry.Name, entry.URL, entry.Username, entry.Password, entry.Notes)] = struct{}{}
+	}
+
 	imported := 0
 	for i, record := range records {
 		if i == 0 {
@@ -146,18 +155,26 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 			continue
 		}
 
+		name, url, username, password, notes := record[0], record[1], record[2], record[3], record[4]
+		key := entryContentKey(name, url, username, password, notes)
+		if _, ok := existing[key]; ok {
+			// An entry with identical content is already restored; skip it.
+			continue
+		}
+
 		entry := storage.Entry{
 			ID:        uuid.New().String(),
-			Name:      record[0],
-			URL:       record[1],
-			Username:  record[2],
-			Password:  record[3],
-			Notes:     record[4],
+			Name:      name,
+			URL:       url,
+			Username:  username,
+			Password:  password,
+			Notes:     notes,
 			CreatedAt: time.Now(),
 			UpdatedAt: time.Now(),
 		}
 
 		vault.Entries = append(vault.Entries, entry)
+		existing[key] = struct{}{}
 		imported++
 	}
 
@@ -166,6 +183,14 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 	}
 
 	return imported, nil
+}
+
+// entryContentKey produces a stable identifier for an entry based on its
+// content. A NUL byte separates the fields so that ambiguous concatenations
+// (e.g. ("a","b") vs ("a\x00b","")) cannot collide; CSV fields are text and
+// never contain NUL bytes.
+func entryContentKey(name, url, username, password, notes string) string {
+	return name + "\x00" + url + "\x00" + username + "\x00" + password + "\x00" + notes
 }
 
 func readAll(f *os.File) ([]byte, error) {
