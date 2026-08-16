@@ -15,6 +15,7 @@ import (
 
 	"screct-manage/internal/crypto"
 	"screct-manage/internal/storage"
+	vaultsvc "screct-manage/internal/vault"
 )
 
 type csvEntry struct {
@@ -136,6 +137,11 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 		return 0, errors.New("no data records found")
 	}
 
+	fingerprints, err := vaultsvc.NewManager(store).ExistingImportFingerprints()
+	if err != nil {
+		return 0, err
+	}
+
 	imported := 0
 	for i, record := range records {
 		if i == 0 {
@@ -157,6 +163,11 @@ func ImportEncryptedCSV(store *storage.Manager, inputPath string, importPassword
 			UpdatedAt: time.Now(),
 		}
 
+		fingerprint := entry.ImportFingerprint()
+		if _, exists := fingerprints[fingerprint]; exists {
+			continue
+		}
+		fingerprints[fingerprint] = struct{}{}
 		vault.Entries = append(vault.Entries, entry)
 		imported++
 	}

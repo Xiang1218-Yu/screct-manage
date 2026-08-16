@@ -96,6 +96,26 @@ func (vm *Manager) ListEntries() ([]storage.Entry, error) {
 	return entries, nil
 }
 
+// ExistingImportFingerprints returns fingerprints for all entries currently in
+// the unlocked vault. Import callers use it to make replaying one backup
+// idempotent without comparing generated IDs or timestamps.
+func (vm *Manager) ExistingImportFingerprints() (map[string]struct{}, error) {
+	vm.mu.Lock()
+	defer vm.mu.Unlock()
+	if vm.store.IsLocked() {
+		return nil, errors.New("vault is locked")
+	}
+	vault := vm.store.GetVault()
+	if vault == nil {
+		return nil, errors.New("vault not initialized")
+	}
+	fingerprints := make(map[string]struct{}, len(vault.Entries))
+	for _, entry := range vault.Entries {
+		fingerprints[entry.ImportFingerprint()] = struct{}{}
+	}
+	return fingerprints, nil
+}
+
 func (vm *Manager) UpdateEntry(id, name, url, username, password, notes string) (*storage.Entry, error) {
 	vm.mu.Lock()
 	defer vm.mu.Unlock()

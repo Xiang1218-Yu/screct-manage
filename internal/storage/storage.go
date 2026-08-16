@@ -1,11 +1,14 @@
 package storage
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +24,24 @@ type Entry struct {
 	Notes     string    `json:"notes"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ImportFingerprint returns a stable value for detecting a credential that was
+// already restored from an encrypted CSV backup. It deliberately excludes the
+// generated entry ID and timestamps, which differ on every import.
+func (e Entry) ImportFingerprint() string {
+	parts := []string{
+		strings.TrimSpace(e.Name),
+		strings.TrimSpace(e.URL),
+		strings.TrimSpace(e.Username),
+		e.Password,
+		e.Notes,
+	}
+	for i := range parts {
+		parts[i] = strings.ToLower(parts[i])
+	}
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
 }
 
 type Vault struct {
